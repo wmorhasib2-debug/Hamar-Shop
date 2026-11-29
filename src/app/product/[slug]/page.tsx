@@ -23,7 +23,9 @@ export default function ProductPage() {
         <p className="text-2xl font-semibold text-primary">{taka(p.price)}</p>
         <p className="max-w-prose text-muted-foreground">{p.description}</p>
         <p className={p.stock > 0 ? "text-sm" : "text-sm font-medium text-destructive"}>{p.stock > 0 ? `স্টকে আছে (${p.stock}টি)` : "স্টক নেই"}</p>
-        <Button size="lg" disabled={p.stock === 0} onClick={() => add(p)}>কার্টে রাখুন</Button>
+        <Button size="lg" disabled={p.stock === 0} onClick={() => add(p)}>
+          {p.stock === 0 ? "স্টক নেই" : "এখনই অর্ডার করুন"}
+        </Button>
       </div>
     </div>
   );

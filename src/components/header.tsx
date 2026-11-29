@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 
 export function Header() {
   const { data } = useSession();
-  const { count } = useCart();
+  const { count, setOpen } = useCart();
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
@@ -22,9 +22,9 @@ export function Header() {
           ) : (
             <Link href="/login" className={buttonVariants({ variant: "ghost", size: "sm" })}>লগইন</Link>
           )}
-          <Link href="/cart" className={buttonVariants({ variant: "outline", size: "sm" })} aria-label="কার্ট">
+          <Button variant="outline" size="sm" onClick={() => setOpen(true)} aria-label="কার্ট খুলুন">
             <ShoppingBag className="h-4 w-4" /> {count}
-          </Link>
+          </Button>
         </nav>
       </div>
     </header>

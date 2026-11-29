@@ -22,7 +22,9 @@ export function ProductCard({ p }: { p: P }) {
           <span className="font-semibold text-primary">{taka(p.price)}</span>
           {p.stock === 0 && <span className="text-xs font-medium text-destructive">স্টক নেই</span>}
         </div>
-        <Button size="sm" className="mt-auto" disabled={p.stock === 0} onClick={() => add(p)}>কার্টে রাখুন</Button>
+        <Button size="sm" className="mt-auto" disabled={p.stock === 0} onClick={() => add(p)}>
+          {p.stock === 0 ? "স্টক নেই" : "এখনই অর্ডার করুন"}
+        </Button>
       </div>
     </Card>
   );
