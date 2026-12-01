@@ -5,6 +5,7 @@ import Link from "next/link";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
+import { Skeleton, ProductCardSkeleton } from "@/components/ui/skeleton";
 import { useCart } from "@/lib/cart";
 import { cn, taka } from "@/lib/utils";
 
@@ -17,7 +18,7 @@ export default function ProductPage() {
   const [active, setActive] = useState(0);
   const [size, setSize] = useState("");
   const [color, setColor] = useState("");
-  if (isLoading) return <p className="text-muted-foreground">লোড হচ্ছে…</p>;
+  if (isLoading) return <ProductSkeleton />;
   if (!p) return <p>পণ্যটি পাওয়া যায়নি।</p>;
 
   const off = p.discount ?? 0;
@@ -113,7 +114,14 @@ export default function ProductPage() {
         </section>
       )}
 
-      {others.length > 0 && (
+      {related.isLoading ? (
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold">একই ক্যাটাগরির পণ্য</h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => <ProductCardSkeleton key={i} />)}
+          </div>
+        </section>
+      ) : others.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-xl font-bold">একই ক্যাটাগরির পণ্য</h2>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -121,6 +129,41 @@ export default function ProductPage() {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+// পণ্য লোড হওয়ার সময় পুরো পেজের আকৃতির স্কেলিটন
+function ProductSkeleton() {
+  return (
+    <div className="space-y-10">
+      <div className="grid gap-8 md:grid-cols-2">
+        <div className="space-y-3">
+          <Skeleton className="aspect-square w-full rounded-2xl" />
+          <div className="flex gap-2">
+            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-16 rounded-lg" />)}
+          </div>
+        </div>
+        <div className="space-y-4">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-7 w-3/4" />
+          <Skeleton className="h-8 w-28" />
+          <Skeleton className="h-4 w-32" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-16" />
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-9 w-14 rounded-md" />)}
+            </div>
+          </div>
+          <Skeleton className="h-12 w-44 rounded-md" />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-5/6" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
     </div>
   );
 }

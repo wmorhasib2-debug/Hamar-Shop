@@ -5,6 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
+import { Skeleton, ProductCardSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 type P = { id: string; slug: string; name: string; price: number; stock: number; image: string | null; discount: number; categoryId: string };
@@ -64,7 +65,17 @@ export default function Home() {
   return (
     <div className="space-y-10">
       {/* ---------- হিরো ক্যারোসেল ---------- */}
-      {list.length > 0 ? (
+      {slides.isLoading ? (
+        <section className="relative h-[360px] overflow-hidden rounded-3xl border border-border shadow-xl sm:h-[440px]">
+          <div className="skeleton absolute inset-0 rounded-3xl" />
+          <div className="absolute inset-0 flex flex-col justify-end gap-3 p-6 sm:p-10">
+            <Skeleton className="h-6 w-40 rounded-full" />
+            <Skeleton className="h-9 w-3/4 max-w-2xl sm:h-12" />
+            <Skeleton className="h-4 w-1/2 max-w-xl" />
+            <Skeleton className="h-11 w-40" />
+          </div>
+        </section>
+      ) : list.length > 0 ? (
         <section className="relative">
           <div className="relative h-[360px] overflow-hidden rounded-3xl border border-border shadow-xl sm:h-[440px]">
             {list.map((s, i) => (
@@ -128,22 +139,27 @@ export default function Home() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-muted-foreground">ক্যাটাগরি:</span>
           <Button size="sm" variant={category ? "outline" : "default"} onClick={() => setCategory(undefined)}>সব</Button>
-          {cats.data?.map((c) => (
-            <Button key={c.id} size="sm" variant={category === c.slug ? "default" : "outline"} onClick={() => setCategory(c.slug)}>{c.name}</Button>
-          ))}
+          {cats.isLoading
+            ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-8 w-20 rounded-md" />)
+            : cats.data?.map((c) => (
+                <Button key={c.id} size="sm" variant={category === c.slug ? "default" : "outline"} onClick={() => setCategory(c.slug)}>{c.name}</Button>
+              ))}
         </div>
       </section>
 
-      <Showcase title={txt(settings.data, "section_top_title")} sub="সবচেয়ে বেশি বিক্রি হওয়া পণ্য" items={top} />
-      <Showcase title={txt(settings.data, "section_new_title")} sub="সদ্য যোগ হওয়া নতুন সম্ভার" items={fresh} />
-      <Showcase title={txt(settings.data, "section_discount_title")} sub="সীমিত সময়ের বিশেষ ছাড়" items={off} />
+      <Showcase title={txt(settings.data, "section_top_title")} sub="সবচেয়ে বেশি বিক্রি হওয়া পণ্য" items={top} loading={sections.isLoading} />
+      <Showcase title={txt(settings.data, "section_new_title")} sub="সদ্য যোগ হওয়া নতুন সম্ভার" items={fresh} loading={sections.isLoading} />
+      <Showcase title={txt(settings.data, "section_discount_title")} sub="সীমিত সময়ের বিশেষ ছাড়" items={off} loading={sections.isLoading} />
 
       {/* ---------- সব পণ্য / সার্চ ---------- */}
       <section className="space-y-4">
         <h2 className="text-xl font-bold sm:text-2xl">🛍️ সব পণ্য</h2>
         <Input placeholder="পণ্য খুঁজুন…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="পণ্য খুঁজুন" />
-        {products.isLoading ? <p className="text-muted-foreground">লোড হচ্ছে…</p>
-          : !products.data?.length ? <p className="text-muted-foreground">কোনো পণ্য পাওয়া যায়নি। অন্য শব্দে খুঁজুন।</p>
+        {products.isLoading ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)}
+          </div>
+        ) : !products.data?.length ? <p className="text-muted-foreground">কোনো পণ্য পাওয়া যায়নি। অন্য শব্দে খুঁজুন।</p>
           : <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{products.data.map((p) => <ProductCard key={p.id} p={p} />)}</div>}
       </section>
     </div>
@@ -151,7 +167,22 @@ export default function Home() {
 }
 
 // একটি শোকেস সেকশন — টপ সেল / নতুন / ডিসকাউন্ট
-function Showcase({ title, sub, items }: { title: string; sub: string; items: P[] }) {
+function Showcase({ title, sub, items, loading }: { title: string; sub: string; items: P[]; loading?: boolean }) {
+  if (loading) {
+    return (
+      <section className="space-y-3">
+        <div className="space-y-2 border-b border-border pb-2">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <div className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="w-40 shrink-0 sm:w-52"><ProductCardSkeleton /></div>
+          ))}
+        </div>
+      </section>
+    );
+  }
   if (!items.length) return null;
   return (
     <section className="space-y-3">

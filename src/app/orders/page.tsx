@@ -3,6 +3,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { trpc } from "@/lib/trpc";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { taka } from "@/lib/utils";
 import { STATUS_LABEL, STATUS_STYLE } from "@/lib/bd";
 
@@ -14,7 +15,11 @@ function Orders() {
     <div className="space-y-4">
       {success && <p className="rounded-md bg-muted p-3 font-medium text-primary">অর্ডার সফল হয়েছে। আমরা শীঘ্রই যোগাযোগ করব।</p>}
       <h1 className="text-2xl font-bold">আমার অর্ডার</h1>
-      {isLoading ? <p>লোড হচ্ছে…</p> : !data?.length ? <p className="text-muted-foreground">এখনো কোনো অর্ডার নেই।</p> :
+      {isLoading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 3 }).map((_, i) => <OrderSkeleton key={i} />)}
+        </div>
+      ) : !data?.length ? <p className="text-muted-foreground">এখনো কোনো অর্ডার নেই।</p> :
         data.map((o) => (
           <Card key={o.id} className="space-y-1 p-4">
             <div className="flex justify-between">
@@ -32,4 +37,21 @@ function Orders() {
     </div>
   );
 }
+
+// একটি অর্ডার কার্ডের আকৃতির স্কেলিটন
+function OrderSkeleton() {
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-5 w-20 rounded-full" />
+      </div>
+      <Skeleton className="h-4 w-3/5" />
+      <Skeleton className="h-4 w-2/5" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-40" />
+    </Card>
+  );
+}
+
 export default function Page() { return <Suspense><Orders /></Suspense>; }
