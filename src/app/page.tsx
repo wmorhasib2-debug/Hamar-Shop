@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { X } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
 import { Skeleton, ProductCardSkeleton } from "@/components/ui/skeleton";
@@ -39,11 +39,32 @@ export default function Home() {
   const cats = trpc.product.categories.useQuery();
   const products = trpc.product.list.useQuery({ q: q || undefined, category });
 
-  // carousel-এর লিংক থেকে আসা ক্যাটাগরি (?category=xxx) ধরার জন্য
+  // হেডার থেকে সার্চ করলে সাথে সাথে ফিল্টার হবে (একই পেজে থাকলেও)
   useEffect(() => {
-    const c = new URLSearchParams(window.location.search).get("category");
-    if (c) setCategory(c);
+    const onSearch = (e: Event) => {
+      setQ((e as CustomEvent<string>).detail ?? "");
+      setCategory(undefined);
+    };
+    window.addEventListener("hh:search", onSearch);
+    return () => window.removeEventListener("hh:search", onSearch);
   }, []);
+
+  // সরাসরি লিংকে (?q= / ?category=) এলে সেটা ধরার জন্য
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const c = sp.get("category");
+    if (c) setCategory(c);
+    const s = sp.get("q");
+    if (s) setQ(s);
+  }, []);
+
+  // সার্চের শব্দটা মুছে দিই (লিংক থেকেও সরিয়ে দিই, যাতে রিফ্রেশে ফিরে না আসে)
+  const clearSearch = () => {
+    setQ("");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("q");
+    window.history.replaceState(null, "", url);
+  };
 
   const list = slides.data ?? [];
   const go = (n: number) => setIdx((i) => (i + n + (list.length || 1)) % (list.length || 1));
@@ -66,50 +87,62 @@ export default function Home() {
     <div className="space-y-10">
       {/* ---------- হিরো ক্যারোসেল ---------- */}
       {slides.isLoading ? (
-        <section className="relative h-[360px] overflow-hidden rounded-3xl border border-border shadow-xl sm:h-[440px]">
-          <div className="skeleton absolute inset-0 rounded-3xl" />
-          <div className="absolute inset-0 flex flex-col justify-end gap-3 p-6 sm:p-10">
+        <section className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-xl">
+          <div className="skeleton aspect-[2/1] w-full sm:h-[440px] sm:aspect-auto" />
+          <div className="absolute inset-0 flex flex-col justify-end gap-2 p-4 sm:gap-3 sm:p-10">
             <Skeleton className="h-6 w-40 rounded-full" />
-            <Skeleton className="h-9 w-3/4 max-w-2xl sm:h-12" />
+            <Skeleton className="h-7 w-3/4 max-w-2xl sm:h-12" />
             <Skeleton className="h-4 w-1/2 max-w-xl" />
-            <Skeleton className="h-11 w-40" />
+            <Skeleton className="h-9 w-40 sm:h-11" />
           </div>
         </section>
       ) : list.length > 0 ? (
         <section className="relative">
-          <div className="relative h-[360px] overflow-hidden rounded-3xl border border-border shadow-xl sm:h-[440px]">
+          <div className="relative aspect-[2/1] w-full overflow-hidden rounded-3xl border border-border bg-card shadow-xl sm:aspect-auto sm:h-[440px]">
             {list.map((s, i) => (
-              <div key={s.id} className={cn("absolute inset-0 transition-opacity duration-700", i === idx ? "opacity-100" : "pointer-events-none opacity-0")}>
+              <div key={s.id} className={cn(
+                // মোবাইল ও ডেস্কটপ — দুই জায়গাতেই স্লাইড উপর-উপর, লেখা ছবির উপর
+                "absolute inset-0 sm:transition-opacity sm:duration-700",
+                i === idx ? "opacity-100" : "pointer-events-none opacity-0"
+              )}>
                 {s.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.image} alt={s.title} className="absolute inset-0 h-full w-full object-cover" />
+                  <>
+                    {/* ছবিটা যেন না কাটে: পেছনে একই ছবির ঝাপসা কপি, উপরে আসল ছবি পুরোটা */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={s.image} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover blur-xl sm:hidden" />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={s.image} alt={s.title} className="absolute inset-0 h-full w-full object-contain sm:object-cover" />
+                  </>
                 ) : (
                   <div className="absolute inset-0 bg-gradient-to-br from-primary via-primary to-primary/70" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
-                <div className="absolute inset-0 flex flex-col justify-end gap-3 p-6 sm:p-10">
-                  {s.badge && <span className="w-fit rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground shadow-lg">{s.badge}</span>}
-                  <h1 className="max-w-2xl text-3xl font-extrabold leading-tight text-white drop-shadow-md sm:text-5xl">{s.title}</h1>
-                  {s.subtitle && <p className="max-w-xl text-sm text-white/85 sm:text-lg">{s.subtitle}</p>}
-                  <Link href={s.ctaHref || "/"} className={cn(buttonVariants({ size: "lg" }), "w-fit bg-accent text-accent-foreground hover:bg-accent/90")}>
+                {/* হালকা কালো ছায়া — ছবিটা একটু গাঢ় হবে, লেখা স্পষ্ট পড়া যাবে */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                {/* লেখা — ছবির উপর, নিচে বাঁ দিকে */}
+                <div className="absolute inset-0 flex flex-col justify-end gap-2 p-4 sm:gap-3 sm:p-10">
+                  {s.badge && <span className="w-fit rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-accent-foreground shadow sm:px-3 sm:py-1 sm:text-xs sm:shadow-lg">{s.badge}</span>}
+                  <h1 className="line-clamp-2 text-lg font-extrabold leading-tight text-white drop-shadow-md sm:max-w-2xl sm:text-5xl sm:leading-tight">{s.title}</h1>
+                  {s.subtitle && <p className="line-clamp-2 text-sm text-white/85 sm:max-w-xl sm:text-lg">{s.subtitle}</p>}
+                  <Link href={s.ctaHref || "/"} className={cn(buttonVariants({ size: "sm" }), "w-fit bg-accent text-accent-foreground hover:bg-accent/90 sm:h-11 sm:px-8 sm:text-base")}>
                     {s.ctaText || "কেনাকাটা করুন"}
                   </Link>
                 </div>
               </div>
             ))}
             {list.length > 1 && (
-              <>
+              // তীর ও ডট পুরো কার্ডজুড়ে
+              <div className="pointer-events-none absolute inset-0">
                 <button aria-label="আগের স্লাইড" onClick={() => go(-1)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 text-white backdrop-blur transition hover:bg-black/70">‹</button>
+                  className="pointer-events-auto absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 text-white backdrop-blur transition hover:bg-black/70">‹</button>
                 <button aria-label="পরের স্লাইড" onClick={() => go(1)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 text-white backdrop-blur transition hover:bg-black/70">›</button>
-                <div className="absolute bottom-4 right-6 flex gap-2">
+                  className="pointer-events-auto absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-2 text-white backdrop-blur transition hover:bg-black/70">›</button>
+                <div className="pointer-events-auto absolute bottom-3 right-4 flex gap-2">
                   {list.map((s, i) => (
                     <button key={s.id} aria-label={`স্লাইড ${i + 1}`} onClick={() => setIdx(i)}
                       className={cn("h-2 rounded-full transition-all", i === idx ? "w-6 bg-accent" : "w-2 bg-white/60 hover:bg-white")} />
                   ))}
                 </div>
-              </>
+              </div>
             )}
           </div>
         </section>
@@ -134,8 +167,8 @@ export default function Home() {
         ))}
       </section>
 
-      {/* ---------- ক্যাটাগরি ফিল্টার ---------- */}
-      <section className="space-y-3">
+      {/* ---------- ক্যাটাগরি ফিল্টার (app bar-এর "ক্যাটাগরি" ট্যাব এখানে স্ক্রল করে) ---------- */}
+      <section id="categories" className="scroll-mt-24 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-muted-foreground">ক্যাটাগরি:</span>
           <Button size="sm" variant={category ? "outline" : "default"} onClick={() => setCategory(undefined)}>সব</Button>
@@ -151,10 +184,19 @@ export default function Home() {
       <Showcase title={txt(settings.data, "section_new_title")} sub="সদ্য যোগ হওয়া নতুন সম্ভার" items={fresh} loading={sections.isLoading} />
       <Showcase title={txt(settings.data, "section_discount_title")} sub="সীমিত সময়ের বিশেষ ছাড়" items={off} loading={sections.isLoading} />
 
-      {/* ---------- সব পণ্য / সার্চ ---------- */}
+      {/* ---------- সব পণ্য (সার্চ হেডারে থাকে) ---------- */}
       <section className="space-y-4">
-        <h2 className="text-xl font-bold sm:text-2xl">🛍️ সব পণ্য</h2>
-        <Input placeholder="পণ্য খুঁজুন…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="পণ্য খুঁজুন" />
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-bold sm:text-2xl">🛍️ সব পণ্য</h2>
+          {q && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm">
+              “{q}”
+              <button onClick={clearSearch} aria-label="সার্চ মুছুন" className="text-muted-foreground hover:text-foreground">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          )}
+        </div>
         {products.isLoading ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)}

@@ -81,6 +81,26 @@ const order = router({
       address: u?.address ?? last?.address ?? "", thana: u?.thana ?? last?.thana ?? "", zilla: u?.zilla ?? last?.zilla ?? "",
     };
   }),
+  // প্রোফাইল থেকে ডেলিভারি ঠিকানা বদলানো / যোগ করা
+  updateContact: protectedProcedure
+    .input(z.object({
+      name: z.string().min(2, "নাম লিখুন"),
+      phone: z.string().regex(/^01[3-9]\d{8}$/, "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)"),
+      address: z.string().min(5, "সম্পূর্ণ ঠিকানা লিখুন"),
+      thana: z.string().min(2, "থানা / উপজেলা লিখুন"),
+      zilla: z.string().min(2, "জেলা নির্বাচন করুন"),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const u = await ctx.db.user.update({
+        where: { id: ctx.user.id },
+        data: input,
+        select: { name: true, phone: true, address: true, thana: true, zilla: true },
+      });
+      // myContact-এর সাথে একই আকারে ফেরত দিই, যাতে ক্লায়েন্টে সরাসরি বসানো যায়
+      return {
+        name: u.name ?? "", phone: u.phone ?? "", address: u.address ?? "", thana: u.thana ?? "", zilla: u.zilla ?? "",
+      };
+    }),
 });
 
 // ল্যান্ডিং পেজের সব ডেটা — ক্যারোসেল স্লাইড, হেডিং টেক্সট ও সেকশনভিত্তিক পণ্য
