@@ -1,9 +1,15 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
 
-export type CartItem = { id: string; slug: string; name: string; price: number; qty: number; stock: number };
+export type CartItem = {
+  id: string; slug: string; name: string; price: number; qty: number; stock: number;
+  size?: string | null; color?: string | null;
+};
+// একই পণ্যের ভিন্ন সাইজ/রঙ আলাদা লাইন হিসেবে থাকবে
+export const itemKey = (i: { id: string; size?: string | null; color?: string | null }) =>
+  [i.id, i.size ?? "", i.color ?? ""].join("|");
 type Ctx = {
-  items: CartItem[]; add: (i: Omit<CartItem, "qty">) => void; setQty: (id: string, q: number) => void;
+  items: CartItem[]; add: (i: Omit<CartItem, "qty">) => void; setQty: (key: string, q: number) => void;
   clear: () => void; count: number; subtotal: number; open: boolean; setOpen: (v: boolean) => void;
 };
 const CartCtx = createContext<Ctx>(null!);
@@ -20,11 +26,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [open]);
   const save = (n: CartItem[]) => { setItems(n); localStorage.setItem("cart", JSON.stringify(n)); };
   const add: Ctx["add"] = (i) => {
-    const ex = items.find((x) => x.id === i.id);
-    save(ex ? items.map((x) => (x.id === i.id ? { ...x, qty: Math.min(x.qty + 1, i.stock) } : x)) : [...items, { id: i.id, slug: i.slug, name: i.name, price: i.price, stock: i.stock, qty: 1 }]);
+    const k = itemKey(i);
+    const ex = items.find((x) => itemKey(x) === k);
+    save(ex
+      ? items.map((x) => (itemKey(x) === k ? { ...x, qty: Math.min(x.qty + 1, x.stock) } : x))
+      : [...items, { ...i, size: i.size ?? null, color: i.color ?? null, qty: 1 }]);
     setOpen(true); // অনেকেই কার্ট বোঝে না, তাই পণ্য যোগ করলেই কার্ট নিজে খুলে যাবে
   };
-  const setQty = (id: string, q: number) => save(q <= 0 ? items.filter((x) => x.id !== id) : items.map((x) => (x.id === id ? { ...x, qty: Math.min(q, x.stock) } : x)));
+  const setQty = (key: string, q: number) => save(q <= 0 ? items.filter((x) => itemKey(x) !== key) : items.map((x) => (itemKey(x) === key ? { ...x, qty: Math.min(q, x.stock) } : x)));
   return (
     <CartCtx.Provider value={{ items, add, setQty, clear: () => save([]), count: items.reduce((s, i) => s + i.qty, 0), subtotal: items.reduce((s, i) => s + i.qty * i.price, 0), open, setOpen }}>
       {children}

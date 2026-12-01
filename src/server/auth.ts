@@ -21,8 +21,14 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
-      if (user) { token.id = user.id; token.isAdmin = admins.includes((user.email ?? "").toLowerCase()); }
+    // প্রতিবার সেশনে DB থেকে অ্যাডমিন স্ট্যাটাস পড়ি — তাই অ্যাডমিন বানানো/সরানো সাথে সাথেই কাজ করে
+    async jwt({ token, user }) {
+      if (user) token.id = user.id;
+      const id = (token.id as string | undefined) ?? user?.id;
+      if (id) {
+        const u = await db.user.findUnique({ where: { id }, select: { email: true, isAdmin: true } });
+        token.isAdmin = !!u?.isAdmin || admins.includes((u?.email ?? "").toLowerCase());
+      }
       return token;
     },
     session({ session, token }) {

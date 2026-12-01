@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
-import { useCart } from "@/lib/cart";
+import { useCart, itemKey } from "@/lib/cart";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,7 +83,7 @@ export default function Checkout() {
       <form className="space-y-4" onSubmit={(e) => {
         e.preventDefault();
         if (!isValidPhone(f.phone)) return; // ভুল নম্বর নিয়ে সাবমিট হবে না
-        create.mutate({ ...f, items: items.map((i) => ({ productId: i.id, qty: i.qty })) });
+        create.mutate({ ...f, items: items.map((i) => ({ productId: i.id, qty: i.qty, size: i.size ?? undefined, color: i.color ?? undefined })) });
       }}>
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">ডেলিভারির তথ্য</h1>
@@ -127,7 +127,15 @@ export default function Checkout() {
 
       <Card className="h-fit space-y-2 p-4">
         <h2 className="font-semibold">অর্ডার সারাংশ</h2>
-        {items.map((i) => <div key={i.id} className="flex justify-between text-sm"><span>{i.name} × {i.qty}</span><span>{taka(i.price * i.qty)}</span></div>)}
+        {items.map((i) => {
+          const variant = [i.size, i.color].filter(Boolean).join(" · ");
+          return (
+            <div key={itemKey(i)} className="flex justify-between text-sm">
+              <span>{i.name}{variant ? ` (${variant})` : ""} × {i.qty}</span>
+              <span>{taka(i.price * i.qty)}</span>
+            </div>
+          );
+        })}
         <div className="flex justify-between text-sm"><span>ডেলিভারি চার্জ{f.zilla ? ` (${f.zilla})` : ""}</span><span>{f.zilla ? taka(shipping) : "জেলা নির্বাচন করুন"}</span></div>
         <div className="flex justify-between border-t border-border pt-2 font-semibold"><span>মোট</span><span>{taka(subtotal + shipping)}</span></div>
         <p className="text-sm text-muted-foreground">ঢাকার ভেতরে ৬০৳ · ঢাকার বাইরে ১২০৳</p>

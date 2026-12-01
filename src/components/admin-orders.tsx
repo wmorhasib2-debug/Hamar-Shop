@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { taka } from "@/lib/utils";
 import { ORDER_STATUSES, STATUS_LABEL, STATUS_STYLE, type OrderStatus } from "@/lib/bd";
 
-type Item = { id: string; name: string; price: number; qty: number };
+type Item = { id: string; name: string; price: number; qty: number; size: string | null; color: string | null };
 type Order = {
   id: string; number: number; name: string; phone: string; address: string; thana: string; zilla: string;
   shipping: number; subtotal: number; total: number; paid: boolean; note: string | null;
@@ -69,7 +69,10 @@ function OrderRow({ o }: { o: Order }) {
       </button>
       {open && (
         <div className="space-y-1 border-t border-border pt-2">
-          {o.items.map((i) => <div key={i.id} className="flex justify-between text-sm"><span>{i.name} × {i.qty}</span><span>{taka(i.price * i.qty)}</span></div>)}
+          {o.items.map((i) => {
+            const variant = [i.size, i.color].filter(Boolean).join(" · ");
+            return <div key={i.id} className="flex justify-between text-sm"><span>{i.name}{variant ? ` (${variant})` : ""} × {i.qty}</span><span>{taka(i.price * i.qty)}</span></div>;
+          })}
           <div className="flex justify-between text-sm text-muted-foreground"><span>ডেলিভারি চার্জ</span><span>{taka(o.shipping)}</span></div>
           <div className="flex justify-between font-semibold"><span>মোট</span><span>{taka(o.total)}</span></div>
         </div>

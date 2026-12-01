@@ -30,7 +30,10 @@ const order = router({
       thana: z.string().min(2, "থানা / উপজেলা লিখুন"),
       zilla: z.string().min(2, "জেলা নির্বাচন করুন"),
       note: z.string().max(500).optional(),
-      items: z.array(z.object({ productId: z.string(), qty: z.number().int().min(1).max(20) })).min(1),
+      items: z.array(z.object({
+        productId: z.string(), qty: z.number().int().min(1).max(20),
+        size: z.string().max(40).optional(), color: z.string().max(40).optional(),
+      })).min(1),
     }))
     .mutation(({ ctx, input }) =>
       ctx.db.$transaction(async (tx) => {
@@ -40,7 +43,7 @@ const order = router({
           const p = products.find((x) => x.id === i.productId);
           if (!p) throw new TRPCError({ code: "NOT_FOUND", message: "পণ্য পাওয়া যায়নি" });
           subtotal += p.price * i.qty;
-          return { productId: p.id, name: p.name, price: p.price, qty: i.qty };
+          return { productId: p.id, name: p.name, price: p.price, qty: i.qty, size: i.size || null, color: i.color || null };
         });
         for (const l of lines) {
           const r = await tx.product.updateMany({ where: { id: l.productId, stock: { gte: l.qty } }, data: { stock: { decrement: l.qty } } });
@@ -159,6 +162,9 @@ const admin = router({
     .input(z.object({
       name: z.string().min(2), price: z.number().int().min(0), stock: z.number().int().min(0),
       categoryId: z.string(), description: z.string().max(2000).optional(), image: z.string().url().nullish(),
+      images: z.array(z.string().url()).max(8).optional(),
+      sizes: z.array(z.string().max(40)).max(20).optional(),
+      colors: z.array(z.string().max(40)).max(20).optional(),
       discount: z.number().int().min(0).max(90).optional(), featured: z.boolean().optional(), isNew: z.boolean().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
@@ -166,7 +172,10 @@ const admin = router({
       let slug = root;
       for (let n = 2; await ctx.db.product.findUnique({ where: { slug } }); n++) slug = `${root}-${n}`;
       return ctx.db.product.create({
-        data: { ...input, slug, description: input.description ?? "", image: input.image ?? null },
+        data: {
+          ...input, slug, description: input.description ?? "", image: input.image ?? null,
+          images: input.images ?? [], sizes: input.sizes ?? [], colors: input.colors ?? [],
+        },
       });
     }),
   updateProduct: adminProcedure
@@ -174,6 +183,9 @@ const admin = router({
       id: z.string(), name: z.string().min(2).optional(), price: z.number().int().min(0).optional(),
       stock: z.number().int().min(0).optional(), categoryId: z.string().optional(),
       description: z.string().max(2000).optional(), image: z.string().url().nullish(),
+      images: z.array(z.string().url()).max(8).optional(),
+      sizes: z.array(z.string().max(40)).max(20).optional(),
+      colors: z.array(z.string().max(40)).max(20).optional(),
       discount: z.number().int().min(0).max(90).optional(), featured: z.boolean().optional(), isNew: z.boolean().optional(),
     }))
     .mutation(({ ctx, input }) => {
@@ -225,18 +237,34 @@ const admin = router({
         orderBy: { name: "asc" },
         take: 200,
       });
-      return users.map((u) => ({
-        id: u.id, name: u.name, email: u.email, image: u.image, phone: u.phone,
-        address: u.address, thana: u.thana, zilla: u.zilla,
-        isAdmin: !!u.email && adminEmails.includes(u.email.toLowerCase()),
-        orderCount: u._count.orders,
-        spent: u.orders.filter((o) => o.status === "DELIVERED").reduce((s, o) => s + o.total, 0),
-      }));
+      return users.map((u) => {
+        const envAdmin = !!u.email && adminEmails.includes(u.email.toLowerCase());
+        return {
+          id: u.id, name: u.name, email: u.email, image: u.image, phone: u.phone,
+          address: u.address, thana: u.thana, zilla: u.zilla,
+          isAdmin: envAdmin || u.isAdmin, envAdmin,
+          orderCount: u._count.orders,
+          spent: u.orders.filter((o) => o.status === "DELIVERED").reduce((s, o) => s + o.total, 0),
+        };
+      });
+    }),
+  setAdmin: adminProcedure
+    .input(z.object({ id: z.string(), isAdmin: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.user.id === input.id) throw new TRPCError({ code: "BAD_REQUEST", message: "নিজের অ্যাডমিন স্ট্যাটাস নিজে বদলাতে পারবেন না" });
+      const target = await ctx.db.user.findUnique({ where: { id: input.id }, select: { email: true } });
+      if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "ইউজার পাওয়া যায়নি" });
+      const adminEmails = (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+      if (!input.isAdmin && target.email && adminEmails.includes(target.email.toLowerCase()))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "এই ইউজার .env-এর ADMIN_EMAILS-এ আছে — সেখান থেকেই সরাতে হবে" });
+      return ctx.db.user.update({ where: { id: input.id }, data: { isAdmin: input.isAdmin } });
     }),
   deleteUser: adminProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
       if (ctx.user.id === input.id) throw new TRPCError({ code: "BAD_REQUEST", message: "নিজের অ্যাকাউন্ট মুছতে পারবেন না" });
+      const target = await ctx.db.user.findUnique({ where: { id: input.id }, select: { email: true, isAdmin: true } });
+      if (target?.isAdmin) throw new TRPCError({ code: "BAD_REQUEST", message: "অ্যাডমিন ইউজার মুছতে পারবেন না — আগে অ্যাডমিন থেকে সরান" });
       await ctx.db.$transaction([
         ctx.db.order.updateMany({ where: { userId: input.id }, data: { userId: null } }),
         ctx.db.user.delete({ where: { id: input.id } }),

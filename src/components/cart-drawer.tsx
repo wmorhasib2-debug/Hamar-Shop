@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ShoppingBag, Trash2, X } from "lucide-react";
-import { useCart } from "@/lib/cart";
+import { useCart, itemKey } from "@/lib/cart";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn, taka } from "@/lib/utils";
 
@@ -22,18 +22,23 @@ export function CartDrawer() {
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {!items.length ? (
             <p className="text-muted-foreground">কার্ট খালি। পছন্দের পণ্য যোগ করুন।</p>
-          ) : items.map((i) => (
-            <div key={i.id} className="flex items-center gap-2 rounded-md border border-border p-3">
+          ) : items.map((i) => {
+            const k = itemKey(i);
+            const variant = [i.size, i.color].filter(Boolean).join(" · ");
+            return (
+            <div key={k} className="flex items-center gap-2 rounded-md border border-border p-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{i.name}</p>
+                {variant && <p className="text-xs text-muted-foreground">{variant}</p>}
                 <p className="text-sm text-muted-foreground">{taka(i.price)}</p>
               </div>
-              <Button size="sm" variant="outline" onClick={() => setQty(i.id, i.qty - 1)} aria-label="কমান">−</Button>
+              <Button size="sm" variant="outline" onClick={() => setQty(k, i.qty - 1)} aria-label="কমান">−</Button>
               <span className="w-6 text-center text-sm">{i.qty}</span>
-              <Button size="sm" variant="outline" onClick={() => setQty(i.id, i.qty + 1)} aria-label="বাড়ান">+</Button>
-              <Button size="sm" variant="ghost" onClick={() => setQty(i.id, 0)} aria-label="সরান"><Trash2 className="h-4 w-4" /></Button>
+              <Button size="sm" variant="outline" onClick={() => setQty(k, i.qty + 1)} aria-label="বাড়ান">+</Button>
+              <Button size="sm" variant="ghost" onClick={() => setQty(k, 0)} aria-label="সরান"><Trash2 className="h-4 w-4" /></Button>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {!!items.length && (

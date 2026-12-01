@@ -18,6 +18,10 @@ const TEXT_FIELDS: { key: string; label: string; placeholder: string }[] = [
 
 const inputClass = "h-10 w-full rounded-md border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+// ক্যারোসেল ছবির প্রস্তাবিত সাইজ — ডেস্কটপে প্রায় ৯৯২×৪৪০ px, তাই ~৯:৪ অনুপাত
+const SLIDE_IMAGE_HINT =
+  "প্রস্তাবিত ছবির সাইজ: ১৬০০ × ৭০০ px (ল্যান্ডস্কেপ, অনুপাত ~৯:৪)। মোবাইলে উচ্চতা ৩৬০ px হয় ও দুই পাশ কেটে যেতে পারে — তাই মূল বিষয়টি ছবির মাঝখানে রাখুন। ফরম্যাট JPG/PNG/WebP, সাইজ ৫ MB-এর কম।";
+
 function SettingsForm() {
   const utils = trpc.useContext();
   const settings = trpc.storefront.settings.useQuery();
@@ -86,6 +90,7 @@ function NewSlideForm() {
           <input className={inputClass} placeholder="বাটনের লিংক (যেমন: /?category=clothing)" value={form.ctaHref} onChange={(e) => setForm({ ...form, ctaHref: e.target.value })} />
         </div>
         <ImagePicker value={image} onChange={setImage} />
+        <p className="text-xs text-muted-foreground">{SLIDE_IMAGE_HINT}</p>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <Button type="submit" disabled={create.isLoading}>{create.isLoading ? "সংরক্ষণ হচ্ছে…" : "স্লাইড যোগ করুন"}</Button>
       </form>
@@ -123,6 +128,7 @@ function SlideRow({ s }: { s: Slide }) {
         <input className={inputClass} placeholder="বাটনের লিংক" value={f.ctaHref} onChange={(e) => setF({ ...f, ctaHref: e.target.value })} />
       </div>
       <ImagePicker value={f.image} onChange={(url) => setF({ ...f, image: url })} />
+      <p className="text-xs text-muted-foreground">{SLIDE_IMAGE_HINT}</p>
       <Button size="sm" disabled={update.isLoading} onClick={() => update.mutate({ id: s.id, ...f })}>পরিবর্তন সংরক্ষণ</Button>
     </Card>
   );

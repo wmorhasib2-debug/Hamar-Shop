@@ -21,7 +21,10 @@ function Orders() {
               <b>অর্ডার #{o.number}</b>
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[o.status]}`}>{STATUS_LABEL[o.status]}</span>
             </div>
-            {o.items.map((i) => <p key={i.id} className="text-sm text-muted-foreground">{i.name} × {i.qty}</p>)}
+            {o.items.map((i) => {
+              const variant = [i.size, i.color].filter(Boolean).join(" · ");
+              return <p key={i.id} className="text-sm text-muted-foreground">{i.name}{variant ? ` (${variant})` : ""} × {i.qty}</p>;
+            })}
             <p className="text-sm text-muted-foreground">{o.thana}, {o.zilla} — {o.address}</p>
             <p className="text-sm">মোট: <b>{taka(o.total)}</b> ({o.paid ? "পরিশোধিত" : "ক্যাশ অন ডেলিভারি"})</p>
           </Card>
