@@ -5,24 +5,34 @@ import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cart";
 import { taka } from "@/lib/utils";
 
-type P = { id: string; slug: string; name: string; price: number; stock: number; image: string | null };
+type P = { id: string; slug: string; name: string; price: number; stock: number; image: string | null; discount?: number };
 export function ProductCard({ p }: { p: P }) {
   const { add } = useCart();
+  const off = p.discount ?? 0;
+  const sale = off > 0 ? Math.round(p.price - (p.price * off) / 100) : p.price;
   return (
-    <Card className="flex flex-col overflow-hidden">
-      <Link href={`/product/${p.slug}`}>
-        <div className="aspect-square bg-muted">
+    <Card className="group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
+      <Link href={`/product/${p.slug}`} className="relative block">
+        <div className="aspect-square overflow-hidden bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {p.image && <img src={p.image} alt={p.name} className="h-full w-full object-cover" loading="lazy" />}
+          {p.image && <img src={p.image} alt={p.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />}
         </div>
+        {off > 0 && (
+          <span className="absolute left-2 top-2 rounded-full bg-destructive px-2 py-0.5 text-xs font-bold text-white shadow">
+            -{off}%
+          </span>
+        )}
       </Link>
       <div className="flex flex-1 flex-col gap-2 p-3">
-        <Link href={`/product/${p.slug}`} className="font-medium leading-snug">{p.name}</Link>
-        <div className="flex items-center justify-between">
-          <span className="font-semibold text-primary">{taka(p.price)}</span>
+        <Link href={`/product/${p.slug}`} className="line-clamp-2 font-medium leading-snug">{p.name}</Link>
+        <div className="mt-auto flex items-end justify-between gap-2">
+          <div className="flex items-baseline gap-1.5">
+            <span className="font-bold text-primary">{taka(sale)}</span>
+            {off > 0 && <span className="text-xs text-muted-foreground line-through">{taka(p.price)}</span>}
+          </div>
           {p.stock === 0 && <span className="text-xs font-medium text-destructive">স্টক নেই</span>}
         </div>
-        <Button size="sm" className="mt-auto" disabled={p.stock === 0} onClick={() => add(p)}>
+        <Button size="sm" disabled={p.stock === 0} onClick={() => add({ ...p, price: sale })}>
           {p.stock === 0 ? "স্টক নেই" : "এখনই অর্ডার করুন"}
         </Button>
       </div>

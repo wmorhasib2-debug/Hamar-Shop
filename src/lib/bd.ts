@@ -13,12 +13,8 @@ export const ZILLAS = [
   "ময়মনসিংহ", "জামালপুর", "নেত্রকোণা", "শেরপুর",
 ] as const;
 
-export const SHIPPING = { inside: 60, outside: 120 } as const;
-
-export const isDhaka = (zilla: string) => zilla.trim() === DHAKA || zilla.trim().toLowerCase() === "dhaka";
-
 /** ঢাকায় ৳৬০, বাকি জেলায় ৳১২০ */
-export const shippingFor = (zilla: string) => (isDhaka(zilla) ? SHIPPING.inside : SHIPPING.outside);
+export const shippingFor = (zilla: string) => (zilla.trim() === DHAKA ? 60 : 120);
 
 export const ORDER_STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "RETURNED"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];

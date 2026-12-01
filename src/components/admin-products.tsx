@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { taka } from "@/lib/utils";
 
-async function uploadImage(file: File) {
+export async function uploadImage(file: File) {
   const body = new FormData();
   body.append("file", file);
   const res = await fetch("/api/upload", { method: "POST", body });
@@ -15,7 +15,7 @@ async function uploadImage(file: File) {
   return data.url as string;
 }
 
-function ImagePicker({ value, onChange, showPreview = true }: {
+export function ImagePicker({ value, onChange, showPreview = true }: {
   value: string | null; onChange: (url: string | null) => void; showPreview?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
@@ -54,14 +54,16 @@ const selectClass = "h-10 rounded-md border border-border bg-background px-2 tex
 
 function ProductForm({ categories }: { categories: { id: string; name: string }[] }) {
   const utils = trpc.useContext();
-  const [form, setForm] = useState({ name: "", price: "", stock: "", categoryId: "", description: "" });
+  const [form, setForm] = useState({ name: "", price: "", stock: "", categoryId: "", description: "", discount: "" });
   const [image, setImage] = useState<string | null>(null);
+  const [featured, setFeatured] = useState(false);
+  const [isNew, setIsNew] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const create = trpc.admin.createProduct.useMutation({
     onSuccess: () => {
       utils.admin.products.invalidate();
-      setForm({ name: "", price: "", stock: "", categoryId: "", description: "" });
-      setImage(null); setError(null);
+      setForm({ name: "", price: "", stock: "", categoryId: "", description: "", discount: "" });
+      setImage(null); setFeatured(false); setIsNew(false); setError(null);
     },
     onError: (e) => setError(e.message),
   });
@@ -72,7 +74,7 @@ function ProductForm({ categories }: { categories: { id: string; name: string }[
     setError(null);
     create.mutate({
       name: form.name, categoryId, price: Number(form.price) || 0, stock: Number(form.stock) || 0,
-      description: form.description || undefined, image,
+      description: form.description || undefined, image, discount: Number(form.discount) || 0, featured, isNew,
     });
   }
   return (
@@ -86,6 +88,11 @@ function ProductForm({ categories }: { categories: { id: string; name: string }[
           </select>
           <Input type="number" min={0} placeholder="দাম (৳)" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
           <Input type="number" min={0} placeholder="স্টক" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} required />
+          <Input type="number" min={0} max={90} placeholder="ছাড় (%)" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} />
+        </div>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} /> টপ সেলে দেখান</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={isNew} onChange={(e) => setIsNew(e.target.checked)} /> নতুন এসেছে</label>
         </div>
         <textarea className="min-h-20 w-full rounded-md border border-border bg-background p-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           placeholder="বিবরণ (ঐচ্ছিক)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
@@ -99,6 +106,7 @@ function ProductForm({ categories }: { categories: { id: string; name: string }[
 
 type AdminProduct = {
   id: string; name: string; price: number; stock: number; image: string | null;
+  discount: number; featured: boolean; isNew: boolean;
   category: { name: string };
 };
 
@@ -115,9 +123,13 @@ function ProductRow({ p }: { p: AdminProduct }) {
       </div>
       <div className="min-w-40 flex-1">
         <p className="truncate font-medium">{p.name}</p>
-        <p className="text-sm text-muted-foreground">{taka(p.price)} · {p.category.name}</p>
+        <p className="text-sm text-muted-foreground">{taka(p.price)} · {p.category.name}{p.discount > 0 ? ` · ছাড় ${p.discount}%` : ""}</p>
       </div>
       <ImagePicker value={p.image} onChange={(url) => update.mutate({ id: p.id, image: url })} showPreview={false} />
+      <Input type="number" min={0} max={90} className="w-20" defaultValue={p.discount} aria-label={`${p.name} ছাড় %`}
+        onBlur={(e) => { const v = Number(e.target.value); if (v !== p.discount) update.mutate({ id: p.id, discount: v }); }} />
+      <Button size="sm" variant={p.featured ? "default" : "outline"} onClick={() => update.mutate({ id: p.id, featured: !p.featured })}>টপ সেল</Button>
+      <Button size="sm" variant={p.isNew ? "default" : "outline"} onClick={() => update.mutate({ id: p.id, isNew: !p.isNew })}>নতুন</Button>
       <Input type="number" min={0} className="w-24" defaultValue={p.stock} aria-label={`${p.name} স্টক`}
         onBlur={(e) => { const v = Number(e.target.value); if (v !== p.stock) setStock.mutate({ id: p.id, stock: v }); }} />
       <Button size="sm" variant="destructive" disabled={remove.isLoading}

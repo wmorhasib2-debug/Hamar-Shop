@@ -24,7 +24,6 @@ export default function Checkout() {
   const { items, subtotal, clear } = useCart();
   const [f, setF] = useState<Form>(EMPTY);
   const [placed, setPlaced] = useState<{ number: number; total: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
 
   const me = trpc.order.myContact.useQuery(undefined, { enabled: !!session, retry: false });
   const create = trpc.order.create.useMutation({
@@ -122,7 +121,7 @@ export default function Checkout() {
           <Input id="note" placeholder="ডেলিভারি সম্পর্কে কিছু বলার থাকলে লিখুন" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         </div>
 
-        {(err || create.error) && <p className="text-sm text-destructive">{err ?? create.error?.message}</p>}
+        {create.error && <p className="text-sm text-destructive">{create.error.message}</p>}
         <Button type="submit" size="lg" className="w-full" disabled={create.isLoading}>{create.isLoading ? "অর্ডার হচ্ছে…" : "অর্ডার নিশ্চিত করুন"}</Button>
       </form>
 
