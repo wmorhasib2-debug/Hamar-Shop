@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useCart, itemKey } from "@/lib/cart";
+import { track } from "@/lib/pixel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +29,13 @@ export default function Checkout() {
   const me = trpc.order.myContact.useQuery(undefined, { enabled: !!session, retry: false });
   const create = trpc.order.create.useMutation({
     onSuccess: (o) => {
+      // অর্ডার সফল হলে Pixel-এ Purchase ইভেন্ট
+      track("Purchase", {
+        value: o.total, currency: "BDT",
+        content_ids: items.map((i) => i.id),
+        contents: items.map((i) => ({ id: i.id, quantity: i.qty, item_price: i.price })),
+        num_items: items.reduce((s, i) => s + i.qty, 0),
+      });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(f));
       clear();
       setPlaced({ number: o.number, total: o.total });
@@ -52,6 +60,19 @@ export default function Checkout() {
       thana: p.thana || c.thana, zilla: p.zilla || c.zilla,
     }));
   }, [me.data]);
+
+  // চেকআউট পেজে এলেই Pixel-এ InitiateCheckout (একবারই)
+  const firedInitiate = useRef(false);
+  useEffect(() => {
+    if (placed || firedInitiate.current || !items.length) return;
+    firedInitiate.current = true;
+    track("InitiateCheckout", {
+      value: subtotal, currency: "BDT",
+      content_ids: items.map((i) => i.id),
+      contents: items.map((i) => ({ id: i.id, quantity: i.qty, item_price: i.price })),
+      num_items: items.reduce((s, i) => s + i.qty, 0),
+    });
+  }, [items, placed, subtotal]);
 
   if (placed) return (
     <div className="mx-auto max-w-lg space-y-4 py-8 text-center">

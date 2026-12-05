@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
+import { track } from "@/lib/pixel";
 
 export type CartItem = {
   id: string; slug: string; name: string; price: number; qty: number; stock: number;
@@ -31,6 +32,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     save(ex
       ? items.map((x) => (itemKey(x) === k ? { ...x, qty: Math.min(x.qty + 1, x.stock) } : x))
       : [...items, { ...i, size: i.size ?? null, color: i.color ?? null, qty: 1 }]);
+    track("AddToCart", {
+      content_ids: [i.id], content_name: i.name, content_type: "product", value: i.price, currency: "BDT",
+    });
     setOpen(true); // অনেকেই কার্ট বোঝে না, তাই পণ্য যোগ করলেই কার্ট নিজে খুলে যাবে
   };
   const setQty = (key: string, q: number) => save(q <= 0 ? items.filter((x) => itemKey(x) !== key) : items.map((x) => (itemKey(x) === key ? { ...x, qty: Math.min(q, x.stock) } : x)));

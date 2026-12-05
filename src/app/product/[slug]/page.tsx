@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { trpc } from "@/lib/trpc";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
 import { Skeleton, ProductCardSkeleton } from "@/components/ui/skeleton";
 import { useCart } from "@/lib/cart";
+import { track } from "@/lib/pixel";
 import { cn, taka } from "@/lib/utils";
 
 export default function ProductPage() {
@@ -18,6 +19,15 @@ export default function ProductPage() {
   const [active, setActive] = useState(0);
   const [size, setSize] = useState("");
   const [color, setColor] = useState("");
+
+  // পণ্যের বিস্তারিত দেখলে Pixel-এ ViewContent পাঠাই
+  useEffect(() => {
+    if (!p) return;
+    const off = p.discount ?? 0;
+    const value = off > 0 ? Math.round(p.price - (p.price * off) / 100) : p.price;
+    track("ViewContent", { content_ids: [p.id], content_name: p.name, content_type: "product", value, currency: "BDT" });
+  }, [p]);
+
   if (isLoading) return <ProductSkeleton />;
   if (!p) return <p>পণ্যটি পাওয়া যায়নি।</p>;
 
